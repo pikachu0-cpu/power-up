@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(npm install:*)",
+      "Bash(node:*)",
+      "Bash(curl:*)",
+      "Bash(npx tailwindcss:*)",
+      "Bash(netstat:*)",
+      "Bash(taskkill:*)",
+      "Bash(wmic process:*)",
+      "Bash(npm start:*)",
+      "Bash(findstr :3000)",
+      "Bash(xargs -I {} taskkill /F /PID {})",
+      "Bash(powershell:*)"
+    ]
+  }
+}

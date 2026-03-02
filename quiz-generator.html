@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PowerUp 1 - 出题系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .controls label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .controls select {
+            padding: 10px 15px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        button {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.print-btn {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        button.answer-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .quiz-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .section-title {
+            font-size: 24px;
+            color: #667eea;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .course-block {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .course-header {
+            font-size: 20px;
+            font-weight: 700;
+            color: #764ba2;
+            margin-bottom: 15px;
+        }
+
+        .vocab-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .vocab-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .vocab-item .cn {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .vocab-item .en {
+            font-size: 16px;
+            color: #667eea;
+            font-weight: 500;
+            display: none;
+        }
+
+        .vocab-item.show-answer .en {
+            display: block;
+        }
+
+        .grammar-question {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border: 2px solid #f093fb;
+        }
+
+        .grammar-question .question {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .grammar-question .options {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .grammar-question .option {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .grammar-question .option:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .grammar-question .option.correct {
+            background: #38ef7d;
+            color: white;
+            border-color: #11998e;
+        }
+
+        .grammar-question .option.incorrect {
+            background: #f5576c;
+            color: white;
+            border-color: #d63031;
+        }
+
+        .grammar-answer {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            color: #2e7d32;
+            display: none;
+        }
+
+        .show-answer .grammar-answer {
+            display: block;
+        }
+
+        .file-input-wrapper {
+            display: none;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            .controls, button {
+                display: none;
+            }
+            .quiz-section {
+                box-shadow: none;
+                page-break-inside: avoid;
+            }
+            .course-block {
+                page-break-inside: avoid;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+            font-size: 20px;
+        }
+
+        .stats {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 PowerUp 1 - 出题系统</h1>
+
+        <div class="controls">
+            <label>选择课程:</label>
+            <select id="courseSelect" disabled>
+                <option value="all">全部课程</option>
+            </select>
+
+            <button onclick="generateQuiz()">🎯 出题</button>
+            <button class="answer-btn" onclick="toggleAnswers()">👁️ 显示/隐藏答案</button>
+            <button class="print-btn" onclick="window.print()">🖨️ 打印</button>
+
+            <span id="statusMsg" style="margin-left: auto; font-weight: 500; color: #666;">加载中...</span>
+        </div>
+
+        <div id="quizContainer"></div>
+    </div>
+
+    <script>
+        let coursesData = {};
+
+        // 页面加载时自动获取 Excel 数据
+        async function loadExcelData() {
+            try {
+                const response = await fetch('/api/data');
+                if (!response.ok) {
+                    throw new Error('Failed to load data');
+                }
+                coursesData = await response.json();
+                updateCourseSelect();
+                document.getElementById('courseSelect').disabled = false;
+                document.getElementById('statusMsg').textContent = `✅ 已加载 ${Object.keys(coursesData).length} 个课程`;
+                document.getElementById('statusMsg').style.color = '#2e7d32';
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('statusMsg').textContent = '❌ 数据加载失败，请确保服务器已启动';
+                document.getElementById('statusMsg').style.color = '#c62828';
+            }
+        }
+
+        // 页面加载时获取数据
+        loadExcelData();
+
+        // 更新课程选择器
+        function updateCourseSelect() {
+            const select = document.getElementById('courseSelect');
+            select.innerHTML = '<option value="all">全部课程</option>';
+
+            Object.keys(coursesData).forEach(course => {
+                const option = document.createElement('option');
+                option.value = course;
+                option.textContent = `Course ${course} (${coursesData[course].vocab.length} 词)`;
+                select.appendChild(option);
+            });
+        }
+
+        // 生成语法选择题
+        function generateGrammarQuestion(courseId, grammarText) {
+            // 解析语法点，提取关键信息
+            const lines = grammarText.split('\n').filter(line => line.trim());
+            const title = lines[0] || `Course ${courseId} 语法`;
+
+            // 生成基于语法点的题目
+            const questionTemplates = [
+                {
+                    q: `Choose the correct sentence. (选择正确的句子)`,
+                    options: generateOptionsForGrammar(courseId, grammarText),
+                    correct: 0
+                },
+                {
+                    q: `Which is RIGHT? (哪个是正确的？)`,
+                    options: generateOptionsForGrammar(courseId, grammarText),
+                    correct: 0
+                },
+                {
+                    q: `Fill in the blank. (填空)`,
+                    options: generateOptionsForGrammar(courseId, grammarText),
+                    correct: 0
+                }
+            ];
+
+            // 随机选择一个题目模板
+            const template = questionTemplates[Math.floor(Math.random() * questionTemplates.length)];
+
+            return {
+                question: `${title}\n\n${template.q}`,
+                options: template.options,
+                correct: template.correct,
+                explanation: grammarText.substring(0, 100) + '...'
+            };
+        }
+
+        // 根据语法点生成选项
+        function generateOptionsForGrammar(courseId, grammarText) {
+            // 基于 PowerUp 1 难度，生成简单的二选一或四选一题目
+            const grammarTopics = {
+                1: {
+                    topic: 'Prepositions (方位介词)',
+                    questions: [
+                        {
+                            q: "Where's the crayon? It's ___ the desk.",
+                            options: ['on', 'in', 'under', 'behind'],
+                            correct: 0
+                        },
+                        {
+                            q: "What's ___? It's a window.",
+                            options: ['this', 'that', 'these', 'those'],
+                            correct: 0
+                        },
+                        {
+                            q: "What are ___? They're windows.",
+                            options: ['these', 'this', 'that', 'it'],
+                            correct: 0
+                        }
+                    ]
+                },
+                2: {
+                    topic: 'is/are + People (人物介绍)',
+                    questions: [
+                        {
+                            q: "Who is she? She ___ Jenny.",
+                            options: ['is', 'are', 'am', 'be'],
+                            correct: 0
+                        },
+                        {
+                            q: "___ a girl.",
+                            options: ["She's", "He's", "They're", "We're"],
+                            correct: 0
+                        },
+                        {
+                            q: "Who ___ they? They're Tom and Jerry.",
+                            options: ['are', 'is', 'am', 'be'],
+                            correct: 0
+                        }
+                    ]
+                },
+                3: {
+                    topic: 'is/are + adjective (形容词)',
+                    questions: [
+                        {
+                            q: "He's a ___ cat.",
+                            options: ['nice', 'nicely', 'nicer', 'nicest'],
+                            correct: 0
+                        },
+                        {
+                            q: "They ___ happy.",
+                            options: ['are', 'is', 'am', 'be'],
+                            correct: 0
+                        },
+                        {
+                            q: "She's ___",
+                            options: ['tall', 'taller', 'tallest', 'talling'],
+                            correct: 0
+                        }
+                    ]
+                },
+                4: {
+                    topic: 'like/don't like (喜好)',
+                    questions: [
+                        {
+                            q: "I ___ chocolate.",
+                            options: ['like', 'likes', 'liking', 'liked'],
+                            correct: 0
+                        },
+                        {
+                            q: "Harry ___ like apples.",
+                            options: ["doesn't", "don't", "isn't", "aren't"],
+                            correct: 0
+                        },
+                        {
+                            q: "___ you like ice cream?",
+                            options: ['Do', 'Does', 'Are', 'Is'],
+                            correct: 0
+                        }
+                    ]
+                },
+                5: {
+                    topic: 'Possessive (所有格)',
+                    questions: [
+                        {
+                            q: "___ bag is this?",
+                            options: ['Whose', 'Who', 'What', 'Where'],
+                            correct: 0
+                        },
+                        {
+                            q: "It's ___ bag.",
+                            options: ['Jenny', "Jenny's", "Jennys", "Jennys'"],
+                            correct: 1
+                        },
+                        {
+                            q: "This is ___ book.",
+                            options: ['my', 'me', 'I', 'mine'],
+                            correct: 0
+                        }
+                    ]
+                },
+                6: {
+                    topic: 'there is/are (存在句)',
+                    questions: [
+                        {
+                            q: "___ a car in the street.",
+                            options: ["There's", "There're", "They're", "It's"],
+                            correct: 0
+                        },
+                        {
+                            q: "___ any shops here?",
+                            options: ['Are there', 'Is there', "There're", "There's"],
+                            correct: 0
+                        },
+                        {
+                            q: "There ___ any buses.",
+                            options: ["aren't", "isn't", "are", "is"],
+                            correct: 0
+                        }
+                    ]
+                }
+            };
+
+            const topic = grammarTopics[courseId];
+            if (topic && topic.questions) {
+                const q = topic.questions[Math.floor(Math.random() * topic.questions.length)];
+                return [
+                    { text: q.options[q.correct], isCorrect: true },
+                    ...q.options.filter((_, i) => i !== q.correct).map(text => ({ text, isCorrect: false }))
+                ].sort(() => Math.random() - 0.5);
+            }
+
+            // 默认返回通用选项
+            return [
+                { text: 'Correct answer', isCorrect: true },
+                { text: 'Wrong answer 1', isCorrect: false },
+                { text: 'Wrong answer 2', isCorrect: false },
+                { text: 'Wrong answer 3', isCorrect: false }
+            ].sort(() => Math.random() - 0.5);
+        }
+
+        // 生成测验
+        function generateQuiz() {
+            if (!coursesData || Object.keys(coursesData).length === 0) {
+                alert('数据加载中，请稍后...');
+                return;
+            }
+
+            const selectedCourse = document.getElementById('courseSelect').value;
+            const container = document.getElementById('quizContainer');
+            container.innerHTML = '';
+
+            let totalVocab = 0;
+            let totalGrammar = 0;
+            let coursesToUse = selectedCourse === 'all'
+                ? Object.keys(coursesData)
+                : [selectedCourse];
+
+            // 统计信息
+            const statsDiv = document.createElement('div');
+            statsDiv.className = 'stats';
+            statsDiv.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-value">${coursesToUse.length}</div>
+                    <div class="stat-label">课程数量</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${coursesToUse.length * 10}</div>
+                    <div class="stat-label">词汇题</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${coursesToUse.length * 3}</div>
+                    <div class="stat-label">语法题</div>
+                </div>
+            `;
+            container.appendChild(statsDiv);
+
+            coursesToUse.forEach(courseId => {
+                const course = coursesData[courseId];
+                if (!course || course.vocab.length === 0) return;
+
+                const courseBlock = document.createElement('div');
+                courseBlock.className = 'course-block';
+
+                // 随机抽取 10 个词汇
+                const shuffledVocab = [...course.vocab].sort(() => Math.random() - 0.5);
+                const selectedVocab = shuffledVocab.slice(0, 10);
+                totalVocab += selectedVocab.length;
+
+                // 生成 3 个语法题
+                const grammarQuestions = [];
+                for (let i = 0; i < 3; i++) {
+                    grammarQuestions.push(generateGrammarQuestion(courseId, course.grammar));
+                }
+                totalGrammar += grammarQuestions.length;
+
+                courseBlock.innerHTML = `
+                    <div class="course-header">📖 Course ${courseId}</div>
+
+                    <div class="section-title">Part 1: Vocabulary (词汇默写)</div>
+                    <div class="vocab-grid">
+                        ${selectedVocab.map((item, index) => `
+                            <div class="vocab-item" data-index="${index}">
+                                <div class="cn">${index + 1}. ${item.cn}</div>
+                                <div class="en">${item.en}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="section-title">Part 2: Grammar (语法选择题)</div>
+                    ${grammarQuestions.map((q, index) => `
+                        <div class="grammar-question">
+                            <div class="question">${index + 1}. ${q.question}</div>
+                            <div class="options">
+                                ${q.options.map((opt, optIndex) => `
+                                    <div class="option" data-correct="${opt.isCorrect}" onclick="selectOption(this)">
+                                        ${String.fromCharCode(65 + optIndex)}. ${opt.text}
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="grammar-answer">
+                                ✅ 正确答案：${q.options.find(o => o.isCorrect)?.text}<br>
+                                📝 解析：${q.explanation}
+                            </div>
+                        </div>
+                    `).join('')}
+                `;
+
+                container.appendChild(courseBlock);
+            });
+
+            // 更新统计
+            statsDiv.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-value">${coursesToUse.length}</div>
+                    <div class="stat-label">课程数量</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${totalVocab}</div>
+                    <div class="stat-label">词汇题</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${totalGrammar}</div>
+                    <div class="stat-label">语法题</div>
+                </div>
+            `;
+        }
+
+        // 显示/隐藏答案
+        function toggleAnswers() {
+            document.querySelectorAll('.vocab-item, .grammar-question').forEach(el => {
+                el.classList.toggle('show-answer');
+            });
+        }
+
+        // 选择答案
+        function selectOption(element) {
+            const isCorrect = element.dataset.correct === 'true';
+            const parent = element.closest('.grammar-question');
+
+            // 清除之前的选择
+            parent.querySelectorAll('.option').forEach(opt => {
+                opt.classList.remove('correct', 'incorrect');
+            });
+
+            // 添加正确/错误样式
+            element.classList.add(isCorrect ? 'correct' : 'incorrect');
+
+            // 显示答案
+            parent.classList.add('show-answer');
+        }
+    </script>
+</body>
+</html>

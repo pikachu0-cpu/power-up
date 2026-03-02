@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PowerUp 1 - 出题系统</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <h1 class="text-3xl md:text-4xl font-bold text-center text-white mb-6 drop-shadow-lg">
+            📚 PowerUp 1 - 出题系统
+        </h1>
+
+        <!-- Controls -->
+        <div class="bg-white rounded-2xl shadow-xl p-4 md:p-6 mb-6">
+            <div class="flex flex-wrap gap-4 items-center justify-center">
+                <label class="font-semibold text-gray-700 whitespace-nowrap">选择课程:</label>
+                <select id="courseSelect" disabled
+                    class="flex-1 min-w-[200px] px-4 py-2 border-2 border-indigo-500 rounded-lg text-gray-700 font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <option value="all">全部课程</option>
+                </select>
+
+                <button onclick="generateQuiz()"
+                    class="px-6 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold rounded-lg hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                    🎯 出题
+                </button>
+
+                <span id="statusMsg" class="font-medium text-gray-500">加载中...</span>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div id="statsContainer" class="hidden bg-white rounded-xl shadow-lg p-4 mb-6">
+            <div class="grid grid-cols-3 gap-4 text-center">
+                <div>
+                    <div id="statCourses" class="text-3xl font-bold text-indigo-600">0</div>
+                    <div class="text-sm text-gray-500">课程数</div>
+                </div>
+                <div>
+                    <div id="statVocab" class="text-3xl font-bold text-purple-600">0</div>
+                    <div class="text-sm text-gray-500">词汇题</div>
+                </div>
+                <div>
+                    <div id="statGrammar" class="text-3xl font-bold text-pink-600">0</div>
+                    <div class="text-sm text-gray-500">语法题</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quiz Container -->
+        <div id="quizContainer"></div>
+    </div>
+
+    <script>
+        let coursesData = {};
+        let currentQuiz = null; // 保存当前测验数据用于判卷
+
+        // 页面加载时自动获取 Excel 数据
+        async function loadExcelData() {
+            try {
+                const response = await fetch('/api/data');
+                if (!response.ok) throw new Error('Failed to load data');
+                coursesData = await response.json();
+                updateCourseSelect();
+                document.getElementById('courseSelect').disabled = false;
+                document.getElementById('statusMsg').textContent = `✅ 已加载 ${Object.keys(coursesData).length} 个课程`;
+                document.getElementById('statusMsg').className = 'ml-auto font-medium text-green-600';
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('statusMsg').textContent = '❌ 数据加载失败';
+                document.getElementById('statusMsg').className = 'ml-auto font-medium text-red-600';
+            }
+        }
+
+        loadExcelData();
+
+        // 更新课程选择器
+        function updateCourseSelect() {
+            const select = document.getElementById('courseSelect');
+            select.innerHTML = '<option value="all">全部课程</option>';
+
+            Object.keys(coursesData).sort((a, b) => a - b).forEach(course => {
+                const option = document.createElement('option');
+                option.value = course;
+                option.textContent = `Course ${course} (${coursesData[course].vocab.length} 词)`;
+                select.appendChild(option);
+            });
+        }
+
+        // 生成语法选择题（从题库中随机抽取）
+        function generateGrammarQuestion(courseId) {
+            const grammarTopics = {
+                1: [
+                    { q: "Where's the crayon? It's ___ the desk.", options: ['on', 'in', 'under', 'behind'], correct: 0 },
+                    { q: "What's ___? It's a window.", options: ['this', 'that', 'these', 'those'], correct: 0 },
+                    { q: "What are ___? They're windows.", options: ['these', 'this', 'that', 'it'], correct: 0 },
+                    { q: "The book is ___ the bag.", options: ['in', 'on', 'at', 'to'], correct: 0 },
+                    { q: "___ this a pen?", options: ["Is", "Are", "Am", "Be"], correct: 0 },
+                    { q: "The cat is ___ the table.", options: ['under', 'on', 'in', 'at'], correct: 0 },
+                    { q: "Where ___ my shoes?", options: ['are', 'is', 'am', 'be'], correct: 0 },
+                    { q: "It's ___ the bedroom.", options: ['in', 'on', 'at', 'to'], correct: 0 },
+                ],
+                2: [
+                    { q: "Who is she? She ___ Jenny.", options: ['is', 'are', 'am', 'be'], correct: 0 },
+                    { q: "___ a girl.", options: ["She's", "He's", "They're", "We're"], correct: 0 },
+                    { q: "Who ___ they? They're Tom and Jerry.", options: ['are', 'is', 'am', 'be'], correct: 0 },
+                    { q: "He ___ my brother.", options: ['is', 'are', 'am', "isn't"], correct: 0 },
+                    { q: "___ she your teacher?", options: ['Is', 'Are', "Isn't", "Aren't"], correct: 0 },
+                    { q: "They ___ my friends.", options: ["are", "is", "am", "be"], correct: 0 },
+                    { q: "I ___ a student.", options: ['am', 'is', 'are', 'be'], correct: 0 },
+                    { q: "We ___ in the classroom.", options: ['are', 'is', 'am', 'be'], correct: 0 },
+                ],
+                3: [
+                    { q: "He's a ___ cat.", options: ['nice', 'nicely', 'nicer', 'nicest'], correct: 0 },
+                    { q: "They ___ happy.", options: ['are', 'is', 'am', 'be'], correct: 0 },
+                    { q: "She's ___", options: ['tall', 'taller', 'tallest', 'talling'], correct: 0 },
+                    { q: "The dog is ___.", options: ['big', 'bigger', 'biggest', 'bigs'], correct: 0 },
+                    { q: "It's a ___ day.", options: ['sunny', 'sun', 'suny', 'sunning'], correct: 0 },
+                    { q: "The room is very ___.", options: ['clean', 'cleanly', 'cleaner', 'cleanest'], correct: 0 },
+                    { q: "She ___ tired.", options: ['is', 'are', 'am', 'be'], correct: 0 },
+                    { q: "They look ___.", options: ['happy', 'happily', 'happier', 'happiest'], correct: 0 },
+                ],
+                4: [
+                    { q: "I ___ chocolate.", options: ['like', 'likes', 'liking', 'liked'], correct: 0 },
+                    { q: "Harry ___ like apples.", options: ["doesn't", "don't", "isn't", "aren't"], correct: 0 },
+                    { q: "___ you like ice cream?", options: ['Do', 'Does', 'Are', 'Is'], correct: 0 },
+                    { q: "She ___ pizza.", options: ["doesn't like", "don't like", "not like", "no like"], correct: 0 },
+                    { q: "They ___ eating.", options: ['like', 'likes', 'liking', 'liked'], correct: 0 },
+                    { q: "___ he like bananas?", options: ['Does', 'Do', 'Is', 'Are'], correct: 0 },
+                    { q: "We ___ ice cream.", options: ["don't like", "doesn't like", "not like", "no like"], correct: 0 },
+                    { q: "I ___ reading books.", options: ['like', 'likes', 'liking', 'liked'], correct: 0 },
+                ],
+                5: [
+                    { q: "___ bag is this?", options: ['Whose', 'Who', 'What', 'Where'], correct: 0 },
+                    { q: "It's ___ bag.", options: ["Jenny's", 'Jenny', 'Jennys', "Jennys'"], correct: 0 },
+                    { q: "This is ___ book.", options: ['my', 'me', 'I', 'mine'], correct: 0 },
+                    { q: "That's ___ pencil.", options: ['Tom\'s', 'Tom', 'Toms', 'Toms\''], correct: 0 },
+                    { q: "___ pen is red.", options: ['Her', 'She', 'Hers', "She's"], correct: 0 },
+                    { q: "These are ___ shoes.", options: ['my', 'me', 'I', 'mine'], correct: 0 },
+                    { q: "Is this ___ bag?", options: ['your', 'you', 'yours', 'youre'], correct: 0 },
+                    { q: "The dog is ___.", options: ['Toms', "Tom's", "Toms's", 'Tom'], correct: 0 },
+                ],
+                6: [
+                    { q: "___ a car in the street.", options: ["There's", "There're", "They're", "It's"], correct: 0 },
+                    { q: "___ any shops here?", options: ['Are there', 'Is there', "There're", "There's"], correct: 0 },
+                    { q: "There ___ any buses.", options: ["aren't", "isn't", "are", "is"], correct: 0 },
+                    { q: "___ a park near here.", options: ["There is", "There are", "Is there", "Are there"], correct: 0 },
+                    { q: "How many ___ are there?", options: ['books', 'book', "book's", 'booking'], correct: 0 },
+                    { q: "___ three chairs in the room.", options: ['There are', 'There is', 'Are there', 'Is there'], correct: 0 },
+                    { q: "___ a computer on the desk?", options: ['Is there', 'Are there', 'There is', 'There are'], correct: 0 },
+                    { q: "There ___ any water in the glass.", options: ["isn't", "aren't", "is", "are"], correct: 0 },
+                ],
+            };
+
+            const topic = grammarTopics[courseId] || grammarTopics[1];
+            const q = topic[Math.floor(Math.random() * topic.length)];
+
+            // 打乱选项，保留正确答案索引
+            const correctAnswer = q.options[q.correct];
+            const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+            const newCorrectIndex = shuffledOptions.indexOf(correctAnswer);
+
+            return {
+                question: q.q,
+                options: shuffledOptions.map((opt, i) => ({ text: opt, isCorrect: i === newCorrectIndex })),
+                correctAnswer: correctAnswer
+            };
+        }
+
+        // 生成测验
+        function generateQuiz() {
+            if (!coursesData || Object.keys(coursesData).length === 0) {
+                alert('数据加载中，请稍后...');
+                return;
+            }
+
+            const selectedCourse = document.getElementById('courseSelect').value;
+            const container = document.getElementById('quizContainer');
+            container.innerHTML = '';
+
+            let coursesToUse = selectedCourse === 'all'
+                ? Object.keys(coursesData).sort((a, b) => a - b)
+                : [selectedCourse];
+
+            // 保存当前测验数据
+            currentQuiz = {
+                vocab: [],
+                grammar: []
+            };
+
+            // 从全部课程中收集所有词汇
+            let allVocab = [];
+            coursesToUse.forEach(courseId => {
+                const course = coursesData[courseId];
+                if (!course || course.vocab.length === 0) return;
+                course.vocab.forEach(item => {
+                    allVocab.push({ cn: item.cn, en: item.en, courseId });
+                });
+            });
+
+            // 随机打乱并抽取 10 个词汇
+            allVocab.sort(() => Math.random() - 0.5);
+            const selectedVocab = allVocab.slice(0, Math.min(10, allVocab.length));
+            currentQuiz.vocab = selectedVocab.map(v => ({ cn: v.cn, en: v.en }));
+
+            // 从全部课程中抽取 3 个语法题（每个课程都有可能）
+            const grammarQuestions = [];
+            for (let i = 0; i < 3; i++) {
+                // 随机选择一个课程
+                const randomCourseId = coursesToUse[Math.floor(Math.random() * coursesToUse.length)];
+                grammarQuestions.push({
+                    ...generateGrammarQuestion(randomCourseId),
+                    courseId: randomCourseId
+                });
+            }
+            currentQuiz.grammar = grammarQuestions.map(g => ({
+                question: g.question,
+                correctAnswer: g.correctAnswer
+            }));
+
+            // 渲染词汇题
+            const vocabSection = document.createElement('div');
+            vocabSection.className = 'bg-white rounded-2xl shadow-xl overflow-hidden mb-6';
+            vocabSection.innerHTML = `
+                <div class="bg-gradient-to-r from-indigo-500 to-purple-600 px-6 py-4">
+                    <h2 class="text-xl font-bold text-white">📚 Part 1: Vocabulary (词汇默写) - ${selectedVocab.length} 题</h2>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${selectedVocab.map((item, index) => `
+                            <div class="vocab-item bg-white border-l-4 border-indigo-500 rounded-lg p-4 shadow-md" data-index="${index}">
+                                <div class="text-gray-700 font-medium mb-2">${index + 1}. ${item.cn}</div>
+                                <input type="text" data-type="vocab" data-course="${item.courseId}" data-index="${index}"
+                                    placeholder="输入英文单词" autocomplete="off"
+                                    class="vocab-input w-full px-3 py-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none text-gray-800">
+                                <div class="correct-answer hidden mt-2 text-green-600 font-medium">${item.en}</div>
+                                <div class="user-answer hidden mt-2 text-gray-600 text-sm"></div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            container.appendChild(vocabSection);
+
+            // 渲染语法题
+            const grammarSection = document.createElement('div');
+            grammarSection.className = 'bg-white rounded-2xl shadow-xl overflow-hidden mb-6';
+            grammarSection.innerHTML = `
+                <div class="bg-gradient-to-r from-pink-500 to-rose-600 px-6 py-4">
+                    <h2 class="text-xl font-bold text-white">📝 Part 2: Grammar (语法选择题) - ${grammarQuestions.length} 题</h2>
+                </div>
+                <div class="p-6">
+                    ${grammarQuestions.map((q, qIndex) => `
+                        <div class="grammar-question bg-white border-2 border-pink-200 rounded-xl p-4 mb-4" data-index="${qIndex}">
+                            <div class="font-semibold text-gray-800 mb-3">${qIndex + 1}. ${q.question}</div>
+                            <div class="flex flex-wrap gap-3">
+                                ${q.options.map((opt, optIndex) => `
+                                    <button type="button" data-type="grammar" data-course="${q.courseId}" data-qindex="${qIndex}" data-option="${optIndex}" data-correct="${opt.isCorrect}"
+                                        class="grammar-option px-4 py-2 bg-gray-100 rounded-lg hover:bg-indigo-500 hover:text-white transition-all font-medium">
+                                        ${String.fromCharCode(65 + optIndex)}. ${opt.text}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            container.appendChild(grammarSection);
+
+            // 添加提交按钮区域
+            const submitSection = document.createElement('div');
+            submitSection.className = 'bg-white rounded-2xl shadow-xl p-6 mb-6 text-center';
+            submitSection.innerHTML = `
+                <button onclick="submitQuiz()" id="submitBtn"
+                    class="px-8 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold rounded-lg hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 text-lg">
+                    📝 提交答案
+                </button>
+                <button onclick="regenerateQuiz()" id="regenerateBtn" class="hidden
+                    px-8 py-3 bg-gradient-to-r from-blue-500 to-cyan-600 text-white font-bold rounded-lg hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 text-lg">
+                🔄 重新生成
+                </button>
+            `;
+            container.appendChild(submitSection);
+
+            // 更新统计
+            document.getElementById('statsContainer').classList.remove('hidden');
+            document.getElementById('statCourses').textContent = coursesToUse.length;
+            document.getElementById('statVocab').textContent = currentQuiz.vocab.length;
+            document.getElementById('statGrammar').textContent = currentQuiz.grammar.length;
+
+            // 滚动到统计区域
+            document.getElementById('statsContainer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // 提交答案并判卷
+        function submitQuiz() {
+            if (!currentQuiz) return;
+
+            let vocabCorrect = 0;
+            let grammarCorrect = 0;
+
+            // 判卷词汇题
+            document.querySelectorAll('.vocab-input').forEach(input => {
+                const userAnswer = input.value.trim().toLowerCase();
+                const correctAnswer = input.nextElementSibling.textContent.trim().toLowerCase();
+                const userAnswerDiv = input.nextElementSibling.nextElementSibling;
+
+                // 显示用户答案和正确答案
+                input.disabled = true;
+                userAnswerDiv.classList.remove('hidden');
+                userAnswerDiv.textContent = `你的答案：${userAnswer || '(未作答)'} | 正确答案：${correctAnswer}`;
+
+                if (userAnswer === correctAnswer) {
+                    vocabCorrect++;
+                    input.classList.add('border-green-500', 'bg-green-50');
+                    input.classList.remove('border-gray-200');
+                } else {
+                    input.classList.add('border-red-500', 'bg-red-50');
+                    input.classList.remove('border-gray-200');
+                }
+
+                // 显示正确答案
+                input.nextElementSibling.classList.remove('hidden');
+            });
+
+            // 判卷语法题
+            document.querySelectorAll('.grammar-option').forEach(btn => {
+                btn.disabled = true;
+                const isCorrect = btn.dataset.correct === 'true';
+                const parent = btn.closest('.grammar-question');
+
+                // 检查这个选项是否被选中
+                const isSelected = btn.classList.contains('selected');
+
+                if (isSelected) {
+                    if (isCorrect) {
+                        grammarCorrect++;
+                        btn.classList.add('bg-green-500', 'text-white');
+                    } else {
+                        btn.classList.add('bg-red-500', 'text-white');
+                    }
+                }
+
+                // 显示正确答案
+                if (isCorrect) {
+                    btn.classList.add('bg-green-500', 'text-white');
+                }
+            });
+
+            // 计算总分
+            const totalQuestions = currentQuiz.vocab.length + currentQuiz.grammar.length;
+            const correctCount = vocabCorrect + grammarCorrect;
+            const score = Math.round((correctCount / totalQuestions) * 100);
+
+            // 显示成绩
+            const resultDiv = document.createElement('div');
+            resultDiv.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            resultDiv.innerHTML = `
+                <div class="bg-white rounded-2xl p-8 max-w-sm w-full mx-4 shadow-2xl text-center">
+                    <h2 class="text-2xl font-bold text-center mb-6">🎉 判卷完成</h2>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center p-3 bg-indigo-50 rounded-lg">
+                            <span class="font-medium">词汇题:</span>
+                            <span class="text-xl font-bold text-indigo-600">${vocabCorrect} / ${currentQuiz.vocab.length}</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-pink-50 rounded-lg">
+                            <span class="font-medium">语法题:</span>
+                            <span class="text-xl font-bold text-pink-600">${grammarCorrect} / ${currentQuiz.grammar.length}</span>
+                        </div>
+                        <div class="p-4 bg-gradient-to-r from-green-500 to-emerald-500 rounded-lg text-white mt-4">
+                            <span class="text-3xl font-bold">${score}分</span>
+                        </div>
+                    </div>
+                    <div class="mt-6 text-center">
+                        <p class="text-gray-600 mb-4">${score >= 80 ? '👏 太棒了！' : score >= 60 ? '👍 不错哦！' : '💪 继续加油！'}</p>
+                        <button onclick="this.closest('.fixed').remove(); document.getElementById('submitBtn').classList.add('hidden'); document.getElementById('regenerateBtn').classList.remove('hidden');"
+                            class="px-6 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold rounded-lg hover:shadow-lg">
+                            确定
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(resultDiv);
+
+            // 隐藏提交按钮，显示重新生成按钮
+            document.getElementById('submitBtn').classList.add('hidden');
+            document.getElementById('regenerateBtn').classList.remove('hidden');
+        }
+
+        // 重新生成测验
+        function regenerateQuiz() {
+            generateQuiz();
+        }
+
+        // 选择语法答案
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('grammar-option')) {
+                const parent = e.target.closest('.grammar-question');
+
+                // 清除之前的选择
+                parent.querySelectorAll('.grammar-option').forEach(opt => {
+                    opt.classList.remove('selected', 'ring-2', 'ring-indigo-500');
+                });
+
+                // 设置当前选项为选中状态
+                e.target.classList.add('selected', 'ring-2', 'ring-indigo-500');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "powerup-quiz-generator",
+  "version": "1.0.0",
+  "description": "PowerUp 1 出题系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:css": "npx tailwindcss -i ./src/input.css -o ./public/styles.css"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0"
+  }
+}
